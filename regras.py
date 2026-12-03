@@ -17,6 +17,9 @@ ZERAMENTO = "ZERAMENTO"
 
 PASTA_DOC = {"NFS-E": "NFS-e", "NF-E": "NF-e", "NFC-E": "NFC-e", "CT-E E CT-EOS": "CT-e", "CT-E": "CT-e"}
 
+# prefixo da rotina no nome do relatório -> pasta do regime em DP FISCAL (sem prefixo: Simples Nacional)
+REGIME_DA_ROTINA = {"LP": "LUCRO PRESUMIDO", "LR": "LUCRO REAL"}
+
 
 @dataclass
 class Classificacao:
@@ -26,6 +29,8 @@ class Classificacao:
     codigo: int | None = None                       # arquivo de empresa -> pasta da empresa
     subpasta: list[str] = field(default_factory=list)  # relatório -> caminho dentro de .RELATÓRIOS
     usuario: str | None = None                      # relatório de usuário -> IMPORTAÇÃO\{n}-{USUÁRIO}
+    regime: str | None = None                       # relatório de rotina LP/LR -> .RELATÓRIOS do regime (None = Simples)
+    empresa: int | None = None                      # relatório de importação de uma empresa -> regime dela
 
     @property
     def competencia(self):
@@ -67,7 +72,7 @@ RE_IMPORTACAO = re.compile(r"^(NFS-E|NFC-E|NF-E|CT-E E CT-EOS|CT-E)\b.*? - (\d+)
 
 def classificar(nome_arquivo, gerado_em: datetime, usuarios):
     stem = normalizar(os.path.splitext(nome_arquivo)[0])
-    stem = re.sub(r" \[\d{8}-\d{6}\]$", "", stem)  # sufixo que mover_para põe em nome repetido
+    stem = re.sub(r"( \[\d{8}-\d{6}\]|_V\d+)$", "", stem)  # sufixos que o ouvinte põe em nome repetido / versão nova
     ano_ant, mes_ant = mes_anterior(gerado_em)
 
     for regra, padrao in REGRAS_EMPRESA:
@@ -86,12 +91,20 @@ def classificar(nome_arquivo, gerado_em: datetime, usuarios):
 
     m = RE_IMPORTACAO.match(stem)
     if m:
-        return _importacao(m.group(1), m.group(3), ano_ant, mes_ant)
+        c = _importacao(m.group(1), m.group(3), ano_ant, mes_ant)
+        c.empresa = int(m.group(2))
+        return c
 
     raise NaoReconhecido("nome fora dos padrões conhecidos")
 
 
 def _inconsistencias(descricao, ano, mes, usuarios):
+    c = _inconsistencias_simples(descricao, ano, mes, usuarios)
+    c.regime = REGIME_DA_ROTINA.get(descricao.split(" ", 1)[0])  # "LP IMPORTAÇÃO ..." -> LUCRO PRESUMIDO
+    return c
+
+
+def _inconsistencias_simples(descricao, ano, mes, usuarios):
     usuario = next((u for u in usuarios if re.search(rf"\b{re.escape(normalizar(u))}\b", descricao)), None)
 
     if "ZERAMENTO" in descricao:
@@ -100,10 +113,10 @@ def _inconsistencias(descricao, ano, mes, usuarios):
         if usuario:
             return Classificacao("INCONSISTÊNCIAS IMPORTAÇÃO", ano, mes,
                                  subpasta=[IMPORTACAO], usuario=usuario)
-        if "CT-E" in descricao and "TODOS" in descricao:
-            return Classificacao("INCONSISTÊNCIAS CT-e", ano, mes, subpasta=[IMPORTACAO, "CT-e"])
         if "SAIDA" in descricao:
             return Classificacao("INCONSISTÊNCIAS SAÍDAS", ano, mes, subpasta=[IMPORTACAO, "COMERCIO SAÍDA"])
+        if "CT-E" in descricao:  # "SN EMPRESAS CT-e - TODOS", "LP IMPORTAÇÃO API DE CT-e"
+            return Classificacao("INCONSISTÊNCIAS CT-e", ano, mes, subpasta=[IMPORTACAO, "CT-e"])
         raise NaoReconhecido("inconsistência de importação sem usuário no nome")
     if any(k in descricao for k in ("APURACAO", "GERADOR DE GUIA", "GUIA PGDAS", "FILIAIS")):
         return Classificacao("INCONSISTÊNCIAS APURAÇÃO", ano, mes, subpasta=[APURACOES])

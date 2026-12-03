@@ -125,6 +125,14 @@ class IndiceEmpresas:
             raise Pendente(f"código {codigo} duplicado no servidor: " + " | ".join(f"{p.parent.name}\\{p.name}" for p in pastas))
         return pastas[0]
 
+    def regime(self, codigo):
+        """Nome da pasta de regime da empresa se não for a principal (Simples); senão None.
+        Sem pasta ou duplicada: None (o relatório fica no Simples, como antes)."""
+        pastas = self.mapa.get(codigo, [])
+        if len(pastas) == 1 and pastas[0].parent != self.raizes[0]:
+            return pastas[0].parent.name
+        return None
+
 
 def pasta_mes_empresa(pasta_empresa, ano, mes):
     """Reaproveita a pasta do mês que já existir (09_2026, 09_2026 SEM MOV, 09-2026,
@@ -140,21 +148,34 @@ def pasta_mes_empresa(pasta_empresa, ano, mes):
 
 
 def pasta_usuario(raiz_relatorios, subpasta, usuario):
-    """IMPORTAÇÃO\\{n}-{USUÁRIO} (ex.: 7-MARIA)."""
+    """IMPORTAÇÃO\\{n}-{USUÁRIO} (ex.: 7-MARIA). Se não existir (ex.: .RELATÓRIOS novo de um regime),
+    usa IMPORTAÇÃO\\{USUÁRIO}, criada na cópia."""
     base = Path(raiz_relatorios, *subpasta)
-    for item in os.scandir(base):
-        if item.is_dir() and re.fullmatch(rf"(?:\d+\s*-\s*)?{re.escape(usuario)}", item.name.strip(), re.I):
-            return Path(item.path)
-    raise Pendente(f"pasta do usuário {usuario} não encontrada em {base}")
+    if base.is_dir():
+        for item in os.scandir(base):
+            if item.is_dir() and re.fullmatch(rf"(?:\d+\s*-\s*)?{re.escape(usuario)}", item.name.strip(), re.I):
+                return Path(item.path)
+    return base / usuario
+
+
+def raizes_relatorios(cfg):
+    """.RELATÓRIOS de cada regime: o do config (Simples) e a mesma pasta dentro de cada outro regime."""
+    raiz = Path(cfg["raiz_relatorios"])
+    return [raiz] + [Path(cfg["raiz_empresas"]).parent / nome / raiz.name
+                     for nome in cfg.get("outros_regimes", OUTROS_REGIMES)]
 
 
 def resolver_destino(classif, cfg, indice):
     if classif.codigo is not None:
         return pasta_mes_empresa(indice.pasta(classif.codigo), classif.ano, classif.mes)
+    regime = classif.regime
+    if regime is None and classif.empresa is not None:
+        regime = indice.regime(classif.empresa)  # relatório de uma empresa do Presumido/Real
+    raiz = Path(cfg["raiz_relatorios"]) if regime is None else Path(cfg["raiz_empresas"]).parent / regime / Path(cfg["raiz_relatorios"]).name
     if classif.usuario:
-        base = pasta_usuario(cfg["raiz_relatorios"], classif.subpasta, classif.usuario)
+        base = pasta_usuario(raiz, classif.subpasta, classif.usuario)
     else:
-        base = Path(cfg["raiz_relatorios"], *classif.subpasta)
+        base = Path(raiz, *classif.subpasta)
     return base / classif.competencia
 
 

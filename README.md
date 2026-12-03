@@ -22,7 +22,11 @@ O ouvinte verifica essa pasta a cada 20 segundos e copia cada arquivo para o ser
 O arquivo vai para o regime onde a pasta da empresa estiver.
 Se o mesmo código tiver pasta em dois regimes (por exemplo, empresa que mudou de regime), o arquivo vai para `_PENDENTES` até sobrar só uma.
 Os regimes ficam em `outros_regimes` no `config.json`, como pastas ao lado de `raiz_empresas`. Se essa configuração não existir, entram o Presumido e o Real.
-Os relatórios gerais (`.RELATÓRIOS`) continuam dentro do Simples Nacional.
+**Relatórios gerais por regime:** cada regime tem a sua `.RELATÓRIOS`, com a mesma estrutura (`IMPORTAÇÃO\...`, `APURAÇÕES\...`, `MM_AAAA`).
+- Rotina com nome iniciado por `LP ` ou `LR ` (por exemplo, `Relatorio de Inconsistências - LP IMPORTAÇÃO API DE CT-e`) vai para `LUCRO PRESUMIDO\.RELATÓRIOS` ou `LUCRO REAL\.RELATÓRIOS`.
+- O relatório de importação de uma empresa (`NFS-e API - {cód} - ...`) vai para a `.RELATÓRIOS` do regime em que a pasta da empresa estiver.
+- Todo o resto fica na `.RELATÓRIOS` do Simples Nacional, como antes.
+- Se a pasta `{n}-{USUÁRIO}` não existir na `.RELATÓRIOS` do regime, o ouvinte cria `IMPORTAÇÃO\{USUÁRIO}`.
 
 **Competência:** quando vem no nome do arquivo (`MMAAAA`), é usada essa.
 Quando não vem, é o **mês anterior** ao da geração do arquivo, porque as rotinas rodam do dia 1 ao 12 sobre o mês anterior.

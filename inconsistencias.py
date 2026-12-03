@@ -175,13 +175,16 @@ def _salvar(caminho, dados):
     os.replace(tmp, caminho)
 
 
-def ler_todos(raiz_relatorios):
-    """Lê (com cache) todos os relatórios de inconsistências em .RELATÓRIOS."""
-    if not Path(raiz_relatorios).is_dir():
-        raise OSError(f"pasta de relatórios inacessível: {raiz_relatorios}")
+def ler_todos(raizes_relatorios):
+    """Lê (com cache) todos os relatórios de inconsistências nos .RELATÓRIOS (um ou vários regimes).
+    A primeira pasta (Simples) tem de existir; as dos outros regimes só entram se existirem."""
+    raizes = [Path(raizes_relatorios)] if isinstance(raizes_relatorios, (str, Path)) else [Path(r) for r in raizes_relatorios]
+    if not raizes[0].is_dir():
+        raise OSError(f"pasta de relatórios inacessível: {raizes[0]}")
     cache, mudou = _carregar(CACHE), False
     vistos = set()
-    for pdf in Path(raiz_relatorios).rglob("Relatorio de Inconsist*.pdf"):
+    pdfs = (pdf for raiz in raizes if raiz.is_dir() for pdf in raiz.rglob("Relatorio de Inconsist*.pdf"))
+    for pdf in pdfs:
         chave = str(pdf)
         vistos.add(chave)
         st = pdf.stat()
@@ -244,10 +247,10 @@ def _gravar_xlsx(destino, competencia, empresa, linhas):
 def gerar(competencia, cfg, indice, simulacao=False):
     """Grava/atualiza o arquivo de inconsistências de cada empresa na competência.
     Só regrava a empresa cujo conteúdo mudou. Retorna (gravados, pendências)."""
-    from ouvinte import Pendente, pasta_mes_empresa  # import tardio: ouvinte importa este módulo
+    from ouvinte import Pendente, pasta_mes_empresa, raizes_relatorios  # import tardio: ouvinte importa este módulo
 
     mes, ano = int(competencia[:2]), int(competencia[3:])
-    cache = ler_todos(cfg["raiz_relatorios"])
+    cache = ler_todos(raizes_relatorios(cfg))
 
     por_empresa = {}
     for caminho, item in cache.items():
