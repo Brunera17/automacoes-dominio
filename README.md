@@ -5,7 +5,7 @@ O ouvinte verifica essa pasta a cada 20 segundos e copia cada arquivo para o ser
 
 ## Para onde vai cada arquivo
 
-| Arquivo | Destino (`X:\DP FISCAL\SIMPLES NACIONAL\...`) |
+| Arquivo | Destino (`X:\DP FISCAL\{regime}\...`) |
 |---|---|
 | `DAS - API Integra Contador - Empresa {cód} ... - {MMAAAA}` | `{cód}-NOME\{AAAA}\{MM_AAAA}\` |
 | `Declaração Mensal_Recibo DAS - ... Empresa {cód} ... - {MMAAAA}` | `{cód}-NOME\{AAAA}\{MM_AAAA}\` |
@@ -17,6 +17,12 @@ O ouvinte verifica essa pasta a cada 20 segundos e copia cada arquivo para o ser
 | `Relatorio de Inconsistências - SN APURAÇÃO / GERADOR DE GUIA ...` | `.RELATÓRIOS\APURAÇÕES\{MM_AAAA}\` |
 | `Relatorio de Inconsistências - ... ZERAMENTO ...` | `.RELATÓRIOS\ZERAMENTO\{MM_AAAA}\` |
 | `... - Notas Lançadas` | `.RELATÓRIOS\IMPORTAÇÃO\NOTAS LANÇADAS\{MM_AAAA}\` |
+
+**Regime da empresa:** a pasta `{cód}-NOME` é procurada em `SIMPLES NACIONAL`, `LUCRO PRESUMIDO` e `LUCRO REAL`, as três pastas de `DP FISCAL`.
+O arquivo vai para o regime onde a pasta da empresa estiver.
+Se o mesmo código tiver pasta em dois regimes (por exemplo, empresa que mudou de regime), o arquivo vai para `_PENDENTES` até sobrar só uma.
+Os regimes ficam em `outros_regimes` no `config.json`, como pastas ao lado de `raiz_empresas`. Se essa configuração não existir, entram o Presumido e o Real.
+Os relatórios gerais (`.RELATÓRIOS`) continuam dentro do Simples Nacional.
 
 **Competência:** quando vem no nome do arquivo (`MMAAAA`), é usada essa.
 Quando não vem, é o **mês anterior** ao da geração do arquivo, porque as rotinas rodam do dia 1 ao 12 sobre o mês anterior.

@@ -4,7 +4,7 @@ Cada relatório junta várias empresas. Este módulo lê todos os relatórios de
 inconsistências em .RELATÓRIOS, agrupa as linhas por empresa e competência e
 grava na pasta do mês de cada empresa:
 
-  SIMPLES NACIONAL\\{cód}-NOME\\{AAAA}\\{MM_AAAA}\\Inconsistências Domínio - MM_AAAA.xlsx
+  {SIMPLES NACIONAL|LUCRO PRESUMIDO|LUCRO REAL}\\{cód}-NOME\\{AAAA}\\{MM_AAAA}\\Inconsistências Domínio - MM_AAAA.xlsx
 
 A competência de cada relatório é o mês anterior à data de "Emissão" impressa
 nele (as rotinas rodam do dia 1 ao 12 sobre o mês anterior). Mensagens
@@ -293,7 +293,7 @@ def gerar(competencia, cfg, indice, simulacao=False):
 
 
 def main():
-    from ouvinte import IndiceEmpresas, carregar_config, configurar_log
+    from ouvinte import IndiceEmpresas, carregar_config, configurar_log, raizes_empresas
 
     if len(sys.argv) > 1:
         m = re.fullmatch(r"(\d{1,2})[_/-]?(\d{4})", sys.argv[1])
@@ -306,7 +306,7 @@ def main():
 
     configurar_log()
     cfg = carregar_config()
-    gravados, pendencias = gerar(competencia, cfg, IndiceEmpresas(cfg["raiz_empresas"]), cfg.get("simulacao", False))
+    gravados, pendencias = gerar(competencia, cfg, IndiceEmpresas(raizes_empresas(cfg)), cfg.get("simulacao", False))
     log.info("Inconsistências %s: %d arquivo(s) de empresa gravado(s)", competencia, len(gravados))
     for p in sorted(set(pendencias)):
         log.warning("Inconsistências %s: %s", competencia, p)

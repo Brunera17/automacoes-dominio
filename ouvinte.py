@@ -3,7 +3,7 @@
 Fica olhando a pasta de entrada (onde as rotinas automáticas salvam os PDFs),
 classifica cada arquivo pelo nome (regras.py) e copia para o servidor:
 
-  - arquivo de empresa  -> SIMPLES NACIONAL\\{cód}-NOME\\{AAAA}\\{MM_AAAA}\\
+  - arquivo de empresa  -> {SIMPLES NACIONAL|LUCRO PRESUMIDO|LUCRO REAL}\\{cód}-NOME\\{AAAA}\\{MM_AAAA}\\
   - relatório de rotina -> SIMPLES NACIONAL\\.RELATÓRIOS\\...\\{MM_AAAA}\\
 
 Nenhum arquivo some: ou vai para o servidor (cópia conferida por hash e o
@@ -84,11 +84,21 @@ def registrar(status, origem, classif=None, destino="", motivo=""):
 
 # ---------------------------------------------------------------- servidor
 
-class IndiceEmpresas:
-    """Mapa código -> pasta da empresa, montado lendo SIMPLES NACIONAL."""
+OUTROS_REGIMES = ["LUCRO PRESUMIDO", "LUCRO REAL"]  # padrão quando o config.json não diz (instalações antigas)
 
-    def __init__(self, raiz, validade_seg=300):
-        self.raiz = Path(raiz)
+
+def raizes_empresas(cfg):
+    """Pastas de regime onde ficam as empresas: raiz_empresas (SIMPLES NACIONAL) e as irmãs
+    dela em DP FISCAL (LUCRO PRESUMIDO, LUCRO REAL). Seguem a raiz em cada máquina."""
+    raiz = Path(cfg["raiz_empresas"])
+    return [raiz] + [raiz.parent / nome for nome in cfg.get("outros_regimes", OUTROS_REGIMES)]
+
+
+class IndiceEmpresas:
+    """Mapa código -> pasta da empresa, montado lendo as pastas de regime (raizes_empresas)."""
+
+    def __init__(self, raizes, validade_seg=300):
+        self.raizes = [Path(r) for r in raizes]
         self.validade = validade_seg
         self.lido_em = 0
         self.mapa = {}
@@ -97,18 +107,22 @@ class IndiceEmpresas:
         if not forcar and time.time() - self.lido_em < self.validade:
             return
         mapa = {}
-        for item in os.scandir(self.raiz):
-            m = re.match(r"^(\d+)\s*-", item.name)
-            if m and item.is_dir():
-                mapa.setdefault(int(m.group(1)), []).append(Path(item.path))
+        for raiz in self.raizes:
+            if not raiz.is_dir():  # regime que não existe nesta estrutura: só não entra no índice
+                continue
+            for item in os.scandir(raiz):
+                m = re.match(r"^(\d+)\s*-", item.name)
+                if m and item.is_dir():
+                    mapa.setdefault(int(m.group(1)), []).append(Path(item.path))
         self.mapa, self.lido_em = mapa, time.time()
 
     def pasta(self, codigo):
         pastas = self.mapa.get(codigo, [])
         if not pastas:
-            raise Pendente(f"empresa {codigo} sem pasta '{codigo}-...' em {self.raiz.name}")
-        if len(pastas) > 1:
-            raise Pendente(f"código {codigo} duplicado no servidor: " + " | ".join(p.name for p in pastas))
+            regimes = ", ".join(r.name for r in self.raizes)
+            raise Pendente(f"empresa {codigo} sem pasta '{codigo}-...' em {regimes}")
+        if len(pastas) > 1:  # ex.: empresa que mudou de regime e ficou com pasta nos dois
+            raise Pendente(f"código {codigo} duplicado no servidor: " + " | ".join(f"{p.parent.name}\\{p.name}" for p in pastas))
         return pastas[0]
 
 
@@ -205,7 +219,7 @@ class Ouvinte:
         self.pendentes = self.entrada / "_PENDENTES"
         self.erros = self.entrada / "_ERROS"
         self.processados = self.entrada / "_PROCESSADOS"
-        self.indice = IndiceEmpresas(cfg["raiz_empresas"])
+        self.indice = IndiceEmpresas(raizes_empresas(cfg))
         self.falhas = {}        # arquivo -> nº de tentativas com erro de cópia
         self.ultimo_motivo = {}  # evita repetir a mesma linha de pendente/simulação no log
         self.pendentes_em = 0

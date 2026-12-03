@@ -1,6 +1,7 @@
 {
   "pasta_entrada": "",
   "raiz_empresas": "\\\\SERVIDOR\\COMPARTILHAMENTO\\DP FISCAL\\SIMPLES NACIONAL",
+  "outros_regimes": ["LUCRO PRESUMIDO", "LUCRO REAL"],
   "raiz_relatorios": "\\\\SERVIDOR\\COMPARTILHAMENTO\\DP FISCAL\\SIMPLES NACIONAL\\.RELATÓRIOS",
   "usuarios": ["MARIA", "JOAO"],
   "intervalo_seg": 20,
