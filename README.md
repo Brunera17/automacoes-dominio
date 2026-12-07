@@ -36,7 +36,11 @@ Se não existir nenhuma, cria `09_2026`, e cria também a pasta do ano se faltar
 
 ## Regras de segurança
 
-- **Nada é sobrescrito.** Se o destino já tiver um arquivo idêntico (mesmo hash), o ouvinte não copia de novo. Se tiver um arquivo diferente, grava como `_v2`, `_v3` e assim por diante.
+- **Um arquivo por nome no servidor, sempre o mais recente.** As rotinas rodam todos os dias e geram de novo os mesmos relatórios.
+  - Se o destino já tiver um arquivo idêntico (mesmo hash), o ouvinte não copia de novo.
+  - Se tiver um arquivo diferente com o mesmo nome, ele é **substituído pela versão atual**. Não são criados `_v2`, `_v3`. No log, aparece como `ATUALIZADO`.
+  - A troca só acontece depois de a cópia nova estar inteira e conferida por hash.
+  - Se alguém estiver com o PDF aberto no servidor, o antigo fica intacto e o ouvinte tenta de novo no próximo ciclo.
 - A cópia é conferida por hash. Só depois disso o original sai do hub e vai para `_PROCESSADOS\AAAA-MM\`, onde fica guardado por 90 dias.
 - `_PENDENTES\` recebe os arquivos que o ouvinte não sabe para onde mandar: nome desconhecido, empresa sem pasta `{cód}-` no servidor ou código duplicado. Esses arquivos são reavaliados a cada 60 minutos, então quando você cria ou corrige a pasta da empresa eles seguem sozinhos.
 - `_ERROS\` recebe os arquivos que falharam na cópia 5 vezes seguidas.

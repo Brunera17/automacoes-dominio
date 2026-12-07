@@ -62,7 +62,9 @@ def _competencia(mm, aaaa):
 REGRAS_EMPRESA = [
     ("DAS", re.compile(r"^DAS - API INTEGRA CONTADOR - EMPRESA (\d+)(?: - .*)? - (\d{2})(\d{4})$")),
     ("RECIBO DAS", re.compile(r"^DECLARACAO MENSAL_RECIBO DAS - .*?EMPRESA (\d+)(?: - .*)? - (\d{2})(\d{4})$")),
-    ("LIVRO", re.compile(r"^(?:ENTRADAS|SAIDAS|SERVICOS)_(\d+)_(\d{2})(\d{4})$")),
+    # relatório de uma empresa no padrão da Domínio "{Tipo}_{cód}_{MMAAAA}": Entradas, Saídas, Serviços,
+    # Anexo, Simples Nacional... e qualquer tipo novo que as rotinas passarem a gerar
+    ("RELATÓRIO DA EMPRESA", re.compile(r"^[^_]+_(\d+)_(\d{2})(\d{4})$")),
 ]
 
 RE_INCONSISTENCIAS = re.compile(r"^RELATORIO DE INCONSISTENCIAS - (.+)$")
@@ -115,12 +117,18 @@ def _inconsistencias_simples(descricao, ano, mes, usuarios):
                                  subpasta=[IMPORTACAO], usuario=usuario)
         if "SAIDA" in descricao:
             return Classificacao("INCONSISTÊNCIAS SAÍDAS", ano, mes, subpasta=[IMPORTACAO, "COMERCIO SAÍDA"])
-        if "CT-E" in descricao:  # "SN EMPRESAS CT-e - TODOS", "LP IMPORTAÇÃO API DE CT-e"
-            return Classificacao("INCONSISTÊNCIAS CT-e", ano, mes, subpasta=[IMPORTACAO, "CT-e"])
-        raise NaoReconhecido("inconsistência de importação sem usuário no nome")
+        # rotina sem usuário no nome ("SN IMPORTAÇÃO API DE NF-e", "SN EMPRESAS CT-e - TODOS"): pasta do documento
+        doc = re.search(r"\b(NFS-E|NFC-E|NF-E|CT-E)\b", descricao)
+        if doc:
+            return Classificacao(f"INCONSISTÊNCIAS {PASTA_DOC[doc.group(1)]}", ano, mes,
+                                 subpasta=[IMPORTACAO, PASTA_DOC[doc.group(1)]])
+        raise NaoReconhecido("inconsistência de importação sem usuário nem documento no nome")
     if any(k in descricao for k in ("APURACAO", "GERADOR DE GUIA", "GUIA PGDAS", "FILIAIS")):
         return Classificacao("INCONSISTÊNCIAS APURAÇÃO", ano, mes, subpasta=[APURACOES])
-    raise NaoReconhecido("relatório de inconsistências de rotina desconhecida")
+    if "INTEGRACAO FOLHA" in descricao:
+        return Classificacao("INCONSISTÊNCIAS INTEGRAÇÃO FOLHA", ano, mes, subpasta=["INTEGRAÇÃO FOLHA"])
+    # rotina nova/desconhecida: vai para o servidor em vez de ficar presa no hub desta máquina
+    return Classificacao("INCONSISTÊNCIAS OUTRAS ROTINAS", ano, mes, subpasta=["OUTRAS ROTINAS"])
 
 
 def _importacao(doc, resto, ano, mes):

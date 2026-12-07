@@ -201,24 +201,28 @@ def pronto(caminho, estabilidade_seg):
 
 
 def copiar_conferido(origem, pasta_destino):
-    """Copia sem nunca sobrescrever: se já existir arquivo igual, não copia;
-    se existir diferente (ex.: retificação), grava como _v2, _v3..."""
+    """Copia para o servidor. Se já existir arquivo igual, não copia; se existir diferente
+    (relatório gerado de novo, a rotina roda todo dia), substitui pela versão atual, sem _v2.
+    A troca só acontece depois da cópia nova estar inteira e conferida por hash."""
     pasta_destino.mkdir(parents=True, exist_ok=True)
     hash_origem = sha256(origem)
-    destino, versao = pasta_destino / origem.name, 1
-    while destino.exists():
-        if sha256(destino) == hash_origem:
-            return destino, "JA_EXISTIA"
-        versao += 1
-        destino = pasta_destino / f"{origem.stem}_v{versao}{origem.suffix}"
+    # " [AAAAMMDD-HHMMSS]" é só como o hub guarda nomes repetidos; no servidor o nome é o original
+    destino = pasta_destino / re.sub(r" \[\d{8}-\d{6}\](?=\.[^.]+$)", "", origem.name)
+    existia = destino.exists()
+    if existia and sha256(destino) == hash_origem:
+        return destino, "JA_EXISTIA"
 
     temporario = destino.with_name(destino.name + ".part")
     shutil.copy2(origem, temporario)
     if sha256(temporario) != hash_origem:
         temporario.unlink(missing_ok=True)
         raise OSError("hash da cópia diferente do original")
-    os.replace(temporario, destino)
-    return destino, "COPIADO" if versao == 1 else f"COPIADO_V{versao}"
+    try:
+        os.replace(temporario, destino)
+    except OSError:  # ex.: PDF aberto por alguém no servidor; tenta de novo no próximo ciclo
+        temporario.unlink(missing_ok=True)
+        raise
+    return destino, "ATUALIZADO" if existia else "COPIADO"
 
 
 def mover_para(origem, pasta):
